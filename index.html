@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>FitLoop</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --primary: #FF6B35;
+    --primary-light: #FF8C5A;
+    --primary-dark: #E05520;
+    --bg: #F5F5F5;
+    --card: #FFFFFF;
+    --text: #1A1A1A;
+    --text-sub: #888;
+    --border: #EBEBEB;
+    --success: #34C759;
+    --nav-h: 68px;
+  }
+  html, body {
+    height: 100%;
+    background: #C8C8C8;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+  }
+  #app {
+    width: 375px;
+    min-height: 100vh;
+    background: var(--bg);
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 0 40px rgba(0,0,0,0.25);
+  }
+  .screen {
+    display: none;
+    flex-direction: column;
+    min-height: 100vh;
+    padding-bottom: var(--nav-h);
+  }
+  .screen.active { display: flex; }
+
+  /* ---- Scrollable content ---- */
+  .scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 16px 24px;
+  }
+
+  /* ---- Status bar mock ---- */
+  .status-bar {
+    height: 44px;
+    background: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    color: white;
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .status-bar .time { font-size: 15px; font-weight: 700; }
+
+  /* ---- Top header ---- */
+  .top-header {
+    background: var(--primary);
+    padding: 4px 20px 20px;
+    color: white;
+    flex-shrink: 0;
+  }
+  .top-header h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .top-header .date { font-size: 13px; opacity: 0.85; margin-top: 2px; }
+
+  /* ---- Cards ---- */
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+    margin-top: 14px;
+  }
+  .card-title {
+    font-size: 13px;
+    color: var(--text-sub);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+  }
+
+  /* ---- Today's menu card ---- */
+  .menu-card {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    border-radius: 20px;
+    padding: 20px;
+    margin-top: 14px;
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(255,107,53,0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .menu-card:active { transform: scale(0.97); box-shadow: 0 3px 10px rgba(255,107,53,0.3); }
+  .menu-card::after {
+    content: '';
+    position: absolute;
+    right: -20px; top: -20px;
+    width: 120px; height: 120px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 50%;
+  }
+  .menu-card .label { font-size: 12px; opacity: 0.8; font-weight: 600; }
+  .menu-card .title { font-size: 20px; font-weight: 800; margin-top: 4px; }
+  .menu-card .meta { font-size: 13px; opacity: 0.85; margin-top: 6px; }
+  .menu-card .arrow {
+    position: absolute; right: 20px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 24px; opacity: 0.7;
+  }
+
+  /* ---- Streak ---- */
+  .streak-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .streak-badge {
+    background: linear-gradient(135deg, #FF6B35, #FF3D00);
+    color: white;
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 15px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 3px 10px rgba(255,61,0,0.35);
+  }
+  .streak-sub { font-size: 13px; color: var(--text-sub); }
+
+  /* ---- Weekly calendar ---- */
+  .week-cal {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+  }
+  .week-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+  }
+  .week-day .day-label { font-size: 11px; color: var(--text-sub); font-weight: 600; }
+  .week-day .day-circle {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    background: var(--border);
+    color: var(--text-sub);
+  }
+  .week-day.done .day-circle {
+    background: var(--primary);
+    color: white;
+  }
+  .week-day.today .day-circle {
+    border: 2px solid var(--primary);
+    background: white;
+    color: var(--primary);
+  }
+  .week-day.done.today .day-circle {
+    background: var(--primary);
+    color: white;
+    border: none;
+  }
+  .check-icon { font-size: 13px; }
+
+  /* ---- Gentle message ---- */
+  .gentle-msg {
+    background: #FFF8F5;
+    border-left: 3px solid var(--primary);
+    border-radius: 0 12px 12px 0;
+    padding: 12px 14px;
+    font-size: 13px;
+    color: var(--text);
+    margin-top: 14px;
+    line-height: 1.6;
+  }
+  .gentle-msg span { color: var(--primary); font-weight: 700; }
+
+  /* ---- Bottom nav ---- */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    width: 375px;
+    height: var(--nav-h);
+    background: white;
+    border-top: 1px solid var(--border);
+    display: flex;
+    z-index: 100;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
+  }
+  .nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    color: var(--text-sub);
+    font-size: 10px;
+    font-weight: 600;
+    padding-bottom: 8px;
+    transition: color 0.2s;
+  }
+  .nav-item i { font-size: 20px; }
+  .nav-item.active { color: var(--primary); }
+  .nav-item.active i { font-weight: 900; }
+
+  /* ---- Screen 2: Menu ---- */
+  .s2-header {
+    background: var(--primary);
+    padding: 12px 20px 20px;
+    color: white;
+    flex-shrink: 0;
+  }
+  .s2-header .back-btn {
+    font-size: 14px; opacity: 0.9; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
+    margin-bottom: 8px;
+  }
+  .s2-header h2 { font-size: 20px; font-weight: 800; }
+  .s2-header .sub { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+
+  .exercise-item {
+    display: flex;
+    align-items: center;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  .exercise-item:last-child { border-bottom: none; }
+  .exercise-icon {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    background: #FFF0EA;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .exercise-info { flex: 1; }
+  .exercise-info .name { font-size: 15px; font-weight: 700; }
+  .exercise-info .sets { font-size: 13px; color: var(--text-sub); margin-top: 2px; }
+  .exercise-info .weight {
+    display: inline-block;
+    background: #F0F0F0;
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    margin-top: 4px;
+  }
+  .skip-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--text-sub);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .skip-btn.skipped {
+    background: #F5F5F5;
+    color: #CCC;
+    text-decoration: line-through;
+  }
+  .skip-btn:hover { border-color: #CCC; }
+
+  .start-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white;
+    border: none;
+    border-radius: 16px;
+    padding: 18px;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    margin-top: 20px;
+    box-shadow: 0 6px 20px rgba(255,107,53,0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+    font-family: inherit;
+    letter-spacing: 0.3px;
+  }
+  .start-btn:active { transform: scale(0.97); }
+
+  /* ---- Screen 3: Record ---- */
+  .s3-header {
+    background: var(--primary);
+    padding: 12px 20px 24px;
+    color: white;
+    flex-shrink: 0;
+  }
+  .s3-header .nav-row {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 10px;
+  }
+  .s3-header .back-btn { font-size: 14px; opacity: 0.9; cursor: pointer; }
+  .s3-header h2 { font-size: 22px; font-weight: 800; }
+  .s3-header .set-label { font-size: 14px; opacity: 0.85; margin-top: 2px; }
+
+  .set-progress {
+    display: flex; gap: 8px; margin-top: 14px;
+  }
+  .set-dot {
+    flex: 1; height: 4px; border-radius: 2px;
+    background: rgba(255,255,255,0.3);
+  }
+  .set-dot.done { background: white; }
+
+  .prev-record {
+    background: #FFF8F5;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--text-sub);
+    margin-top: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .prev-record i { color: var(--primary); }
+
+  .spinner-group {
+    display: flex;
+    gap: 16px;
+    margin-top: 20px;
+    justify-content: center;
+  }
+  .spinner-box {
+    background: white;
+    border-radius: 20px;
+    padding: 16px 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+  }
+  .spinner-label { font-size: 12px; color: var(--text-sub); font-weight: 600; }
+  .spinner-val {
+    font-size: 36px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1;
+    min-width: 80px;
+    text-align: center;
+  }
+  .spinner-unit { font-size: 13px; color: var(--text-sub); margin-top: -8px; }
+  .spinner-btn {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    cursor: pointer;
+    color: var(--primary);
+    font-weight: 700;
+    transition: background 0.15s;
+    user-select: none;
+    font-family: inherit;
+  }
+  .spinner-btn:active { background: #FFF0EA; }
+
+  .complete-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--success), #28A745);
+    color: white;
+    border: none;
+    border-radius: 16px;
+    padding: 20px;
+    font-size: 18px;
+    font-weight: 800;
+    cursor: pointer;
+    margin-top: 24px;
+    box-shadow: 0 6px 20px rgba(52,199,89,0.4);
+    transition: transform 0.15s;
+    font-family: inherit;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .complete-btn:active { transform: scale(0.97); }
+
+  /* ---- Feedback toast ---- */
+  .feedback-toast {
+    border-radius: 14px;
+    padding: 14px 18px;
+    font-size: 15px;
+    font-weight: 700;
+    text-align: center;
+    margin-top: 16px;
+    display: none;
+    animation: slideUp 0.3s ease;
+  }
+  .feedback-toast.normal { background: #E8F5E9; color: #2E7D32; }
+  .feedback-toast.pr { background: linear-gradient(135deg, #FFD700, #FFA500); color: #7B3800; }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ---- Timer ---- */
+  .timer-area {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 20px;
+    padding: 20px;
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+  }
+  .timer-area.visible { display: flex; }
+  .timer-label { font-size: 13px; color: var(--text-sub); font-weight: 600; margin-bottom: 8px; }
+  .timer-ring {
+    width: 100px; height: 100px;
+    position: relative;
+  }
+  .timer-ring svg { transform: rotate(-90deg); }
+  .timer-ring circle.bg { fill: none; stroke: var(--border); stroke-width: 6; }
+  .timer-ring circle.fg {
+    fill: none; stroke: var(--primary); stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 283;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 1s linear;
+  }
+  .timer-num {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 24px; font-weight: 800; color: var(--text);
+  }
+  .timer-skip {
+    margin-top: 10px;
+    font-size: 13px; color: var(--text-sub);
+    cursor: pointer; text-decoration: underline;
+    background: none; border: none; font-family: inherit;
+  }
+
+  /* ---- PR overlay ---- */
+  .pr-overlay {
+    position: fixed;
+    top: 0; left: 50%; transform: translateX(-50%);
+    width: 375px; height: 100vh;
+    background: rgba(0,0,0,0.5);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  .pr-overlay.show { display: flex; }
+  .pr-card {
+    background: white;
+    border-radius: 28px;
+    padding: 36px 32px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.7); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .pr-emoji { font-size: 60px; animation: bounce 0.6s ease infinite alternate; }
+  @keyframes bounce {
+    from { transform: translateY(0); }
+    to { transform: translateY(-10px); }
+  }
+  .pr-title { font-size: 22px; font-weight: 900; color: var(--primary); margin-top: 16px; }
+  .pr-sub { font-size: 15px; color: var(--text-sub); margin-top: 6px; }
+  .pr-close {
+    margin-top: 24px;
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 14px;
+    padding: 14px 32px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .confetti-wrap {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; overflow: hidden;
+  }
+  .confetti-piece {
+    position: absolute;
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    top: -10px;
+    animation: fall 2s linear forwards;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(360deg); opacity: 0; }
+  }
+
+  /* ---- Screen 4: Progress ---- */
+  .s4-header {
+    background: var(--primary);
+    padding: 12px 20px 20px;
+    color: white;
+    flex-shrink: 0;
+  }
+  .s4-header h2 { font-size: 22px; font-weight: 800; }
+  .s4-header .sub { font-size: 13px; opacity: 0.85; margin-top: 2px; }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .summary-item {
+    background: #FFF8F5;
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+  }
+  .summary-item .val { font-size: 26px; font-weight: 900; color: var(--primary); }
+  .summary-item .lbl { font-size: 11px; color: var(--text-sub); font-weight: 600; margin-top: 2px; }
+
+  .chart-wrap {
+    position: relative;
+    height: 160px;
+    margin-top: 8px;
+  }
+
+  /* ---- Monthly calendar ---- */
+  .month-cal {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .month-cal .cal-header {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-sub);
+    padding: 4px 0;
+  }
+  .month-cal .cal-day {
+    text-align: center;
+    font-size: 12px;
+    padding: 4px 0;
+    border-radius: 50%;
+    aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    cursor: default;
+  }
+  .month-cal .cal-day.has-dot::after {
+    content: '';
+    position: absolute; bottom: 2px; left: 50%;
+    transform: translateX(-50%);
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--primary);
+  }
+  .month-cal .cal-day.today-cal {
+    background: var(--primary);
+    color: white;
+    font-weight: 700;
+  }
+  .month-cal .cal-day.empty { visibility: hidden; }
+
+  /* ---- PR list ---- */
+  .pr-list-item {
+    display: flex;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  .pr-list-item:last-child { border-bottom: none; }
+  .pr-rank {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: #FFF0EA;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    font-weight: 900;
+    color: var(--primary);
+    flex-shrink: 0;
+  }
+  .pr-ex-info { flex: 1; }
+  .pr-ex-info .name { font-size: 14px; font-weight: 700; }
+  .pr-ex-info .date { font-size: 12px; color: var(--text-sub); }
+  .pr-weight { font-size: 18px; font-weight: 900; color: var(--primary); }
+
+  /* ---- Reminder screen ---- */
+  .s-remind-header {
+    background: var(--primary);
+    padding: 12px 20px 20px;
+    color: white;
+    flex-shrink: 0;
+  }
+  .s-remind-header h2 { font-size: 22px; font-weight: 800; }
+  .s-remind-header .sub { font-size: 13px; opacity: 0.85; margin-top: 2px; }
+
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-row .s-label { font-size: 15px; font-weight: 600; }
+  .setting-row .s-sub { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+  .toggle {
+    width: 50px; height: 28px;
+    border-radius: 14px;
+    background: var(--border);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  .toggle.on { background: var(--primary); }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    left: 3px; top: 3px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    transition: transform 0.2s;
+  }
+  .toggle.on::after { transform: translateX(22px); }
+
+  .chip-group {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;
+  }
+  .chip {
+    padding: 7px 14px;
+    border-radius: 20px;
+    border: 2px solid var(--border);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text-sub);
+    transition: all 0.2s;
+    background: white;
+    font-family: inherit;
+  }
+  .chip.selected {
+    background: #FFF0EA;
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  .time-selector {
+    display: flex; align-items: center; gap: 8px;
+    background: #F5F5F5;
+    border-radius: 12px;
+    padding: 8px 14px;
+  }
+  .time-selector span { font-size: 22px; font-weight: 800; }
+  .time-selector .sep { color: var(--text-sub); font-size: 18px; }
+  .save-remind-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white; border: none; border-radius: 16px;
+    padding: 18px; font-size: 16px; font-weight: 800;
+    cursor: pointer; margin-top: 24px;
+    box-shadow: 0 6px 20px rgba(255,107,53,0.4);
+    font-family: inherit;
+  }
+
+  /* ---- Encourage card ---- */
+  .encourage-card {
+    background: linear-gradient(135deg, #667EEA, #764BA2);
+    border-radius: 16px;
+    padding: 16px;
+    color: white;
+    margin-top: 14px;
+    font-size: 14px;
+    line-height: 1.7;
+    font-weight: 500;
+  }
+  .encourage-card .head { font-size: 12px; opacity: 0.8; font-weight: 700; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ SCREEN 1: HOME ============ -->
+  <div class="screen active" id="s-home">
+    <div class="status-bar">
+      <span class="time">9:41</span>
+      <span><i class="fa fa-signal"></i> &nbsp; <i class="fa fa-wifi"></i> &nbsp; <i class="fa fa-battery-full"></i></span>
+    </div>
+    <div class="top-header">
+      <div class="date" id="today-date">2026年4月22日（水）</div>
+      <h1>おはよう、蓮さん 👋</h1>
+    </div>
+    <div class="scroll-area">
+      <!-- Today's menu card -->
+      <div class="menu-card" onclick="goTo('s-menu')">
+        <div class="label">今日のメニュー</div>
+        <div class="title">胸・肩の日</div>
+        <div class="meta">5種目 &nbsp;·&nbsp; 60分 &nbsp;·&nbsp; 器具あり</div>
+        <div class="arrow"><i class="fa fa-chevron-right"></i></div>
+      </div>
+
+      <!-- Streak -->
+      <div class="card">
+        <div class="card-title">ストリーク</div>
+        <div class="streak-row">
+          <div class="streak-badge">🔥 5日連続！</div>
+          <div class="streak-sub">今週も最高のペース</div>
+        </div>
+      </div>
+
+      <!-- Weekly calendar -->
+      <div class="card">
+        <div class="card-title">今週のトレーニング</div>
+        <div class="week-cal">
+          <div class="week-day done">
+            <div class="day-label">月</div>
+            <div class="day-circle"><i class="fa fa-check check-icon"></i></div>
+          </div>
+          <div class="week-day done">
+            <div class="day-label">火</div>
+            <div class="day-circle"><i class="fa fa-check check-icon"></i></div>
+          </div>
+          <div class="week-day today">
+            <div class="day-label">水</div>
+            <div class="day-circle">今</div>
+          </div>
+          <div class="week-day">
+            <div class="day-label">木</div>
+            <div class="day-circle">24</div>
+          </div>
+          <div class="week-day">
+            <div class="day-label">金</div>
+            <div class="day-circle">25</div>
+          </div>
+          <div class="week-day">
+            <div class="day-label">土</div>
+            <div class="day-circle">26</div>
+          </div>
+          <div class="week-day">
+            <div class="day-label">日</div>
+            <div class="day-circle">27</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gentle message -->
+      <div class="gentle-msg">
+        💬 前回のトレーニングから <span>3日</span> が経過しました。<br>
+        焦らなくて大丈夫。今日できることをやろう！
+      </div>
+
+      <!-- Encourage -->
+      <div class="encourage-card">
+        <div class="head">✨ FitLoopより</div>
+        先週のベンチプレスで自己ベスト更新！着実に強くなってるよ。今日も一緒に頑張ろう。
+      </div>
+    </div>
+    <nav class="bottom-nav">
+      <div class="nav-item active" onclick="goTo('s-home')"><i class="fa fa-house"></i><span>ホーム</span></div>
+      <div class="nav-item" onclick="goTo('s-menu')"><i class="fa fa-dumbbell"></i><span>メニュー</span></div>
+      <div class="nav-item" onclick="goTo('s-record')"><i class="fa fa-pen-to-square"></i><span>記録</span></div>
+      <div class="nav-item" onclick="goTo('s-progress')"><i class="fa fa-chart-line"></i><span>進捗</span></div>
+    </nav>
+  </div>
+
+  <!-- ============ SCREEN 2: MENU ============ -->
+  <div class="screen" id="s-menu">
+    <div class="status-bar">
+      <span class="time">9:43</span>
+      <span><i class="fa fa-signal"></i> &nbsp; <i class="fa fa-wifi"></i> &nbsp; <i class="fa fa-battery-full"></i></span>
+    </div>
+    <div class="s2-header">
+      <div class="back-btn" onclick="goTo('s-home')"><i class="fa fa-chevron-left"></i> ホーム</div>
+      <h2>今日の目標：胸・肩</h2>
+      <div class="sub">60分 &nbsp;·&nbsp; 器具あり &nbsp;·&nbsp; 5種目</div>
+    </div>
+    <div class="scroll-area">
+      <!-- なぜこのメニュー？ -->
+      <div class="card" style="margin-top:0;background:#fff8f5;border:1.5px solid #ffe0cc;">
+        <div style="font-size:13px;font-weight:700;color:#e65100;margin-bottom:6px;">💡 なぜ今日は胸・肩？</div>
+        <div style="font-size:12px;color:#555;line-height:1.7;">
+          前回の胸トレから <strong>72時間</strong> 経過 → 回復完了 ✅<br>
+          背中（Pull）は昨日トレ済み → 今日は避ける 🔄<br>
+          脚は金曜に予定 → 今日はPushデイが最適 💪
+        </div>
+        <div style="margin-top:10px;font-size:11px;color:#999;">
+          📐 Push/Pull/Legs 3分割法 ｜ 週3回・各筋群に72h回復
+        </div>
+      </div>
+
+      <!-- 週間分割プレビュー -->
+      <div class="card" style="padding:14px 16px;">
+        <div style="font-size:13px;font-weight:700;color:#333;margin-bottom:10px;">今週の分割プラン</div>
+        <div id="week-split-row" style="display:flex;gap:6px;justify-content:space-between;"></div>
+      </div>
+
+      <div class="card" style="border-radius:16px;">
+        <div id="exercise-list">
+          <!-- JS generated -->
+        </div>
+        <button class="start-btn" onclick="goTo('s-record')">
+          <i class="fa fa-play"></i> &nbsp;トレーニング開始
+        </button>
+      </div>
+    </div>
+    <nav class="bottom-nav">
+      <div class="nav-item" onclick="goTo('s-home')"><i class="fa fa-house"></i><span>ホーム</span></div>
+      <div class="nav-item active" onclick="goTo('s-menu')"><i class="fa fa-dumbbell"></i><span>メニュー</span></div>
+      <div class="nav-item" onclick="goTo('s-record')"><i class="fa fa-pen-to-square"></i><span>記録</span></div>
+      <div class="nav-item" onclick="goTo('s-progress')"><i class="fa fa-chart-line"></i><span>進捗</span></div>
+    </nav>
+  </div>
+
+  <!-- ============ SCREEN 3: RECORD ============ -->
+  <div class="screen" id="s-record">
+    <div class="status-bar">
+      <span class="time">10:05</span>
+      <span><i class="fa fa-signal"></i> &nbsp; <i class="fa fa-wifi"></i> &nbsp; <i class="fa fa-battery-full"></i></span>
+    </div>
+    <div class="s3-header">
+      <div class="nav-row">
+        <span class="back-btn" onclick="goTo('s-menu')"><i class="fa fa-chevron-left"></i></span>
+        <div>
+          <h2 id="rec-name">ベンチプレス</h2>
+          <div class="set-label" id="rec-set-label">セット 1 / 3</div>
+        </div>
+      </div>
+      <div class="set-progress" id="set-progress-dots">
+        <div class="set-dot"></div>
+        <div class="set-dot"></div>
+        <div class="set-dot"></div>
+      </div>
+    </div>
+    <div class="scroll-area">
+      <div class="prev-record">
+        <i class="fa fa-clock-rotate-left"></i>
+        <span>前回の記録: <strong id="rec-prev">60kg × 10rep</strong></span>
+      </div>
+
+      <div class="spinner-group">
+        <div class="spinner-box">
+          <div class="spinner-label">重量</div>
+          <button class="spinner-btn" onclick="changeVal('weight', 2.5)">＋</button>
+          <div class="spinner-val" id="weight-val">60</div>
+          <div class="spinner-unit">kg</div>
+          <button class="spinner-btn" onclick="changeVal('weight', -2.5)">－</button>
+        </div>
+        <div class="spinner-box">
+          <div class="spinner-label">レップ数</div>
+          <button class="spinner-btn" onclick="changeVal('reps', 1)">＋</button>
+          <div class="spinner-val" id="reps-val">10</div>
+          <div class="spinner-unit">回</div>
+          <button class="spinner-btn" onclick="changeVal('reps', -1)">－</button>
+        </div>
+      </div>
+
+      <div class="feedback-toast" id="feedback-toast">メッセージ</div>
+
+      <button class="complete-btn" id="complete-btn" onclick="completeSet()">
+        <i class="fa fa-check"></i> セット完了
+      </button>
+
+      <div class="timer-area" id="timer-area">
+        <div class="timer-label">休憩タイマー</div>
+        <div class="timer-ring">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <circle class="bg" cx="50" cy="50" r="45"/>
+            <circle class="fg" id="timer-circle" cx="50" cy="50" r="45"/>
+          </svg>
+          <div class="timer-num" id="timer-num">1:30</div>
+        </div>
+        <button class="timer-skip" onclick="skipTimer()">スキップ</button>
+      </div>
+    </div>
+    <nav class="bottom-nav">
+      <div class="nav-item" onclick="goTo('s-home')"><i class="fa fa-house"></i><span>ホーム</span></div>
+      <div class="nav-item" onclick="goTo('s-menu')"><i class="fa fa-dumbbell"></i><span>メニュー</span></div>
+      <div class="nav-item active" onclick="goTo('s-record')"><i class="fa fa-pen-to-square"></i><span>記録</span></div>
+      <div class="nav-item" onclick="goTo('s-progress')"><i class="fa fa-chart-line"></i><span>進捗</span></div>
+    </nav>
+  </div>
+
+  <!-- ============ SCREEN 4: PROGRESS ============ -->
+  <div class="screen" id="s-progress">
+    <div class="status-bar">
+      <span class="time">10:30</span>
+      <span><i class="fa fa-signal"></i> &nbsp; <i class="fa fa-wifi"></i> &nbsp; <i class="fa fa-battery-full"></i></span>
+    </div>
+    <div class="s4-header">
+      <h2>進捗ダッシュボード</h2>
+      <div class="sub">2026年4月</div>
+    </div>
+    <div class="scroll-area">
+      <!-- Weekly summary -->
+      <div class="card">
+        <div class="card-title">先週のサマリー</div>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <div class="val">4</div>
+            <div class="lbl">トレーニング回数</div>
+          </div>
+          <div class="summary-item">
+            <div class="val">12,450</div>
+            <div class="lbl">合計ボリューム (kg)</div>
+          </div>
+          <div class="summary-item">
+            <div class="val">68</div>
+            <div class="lbl">合計セット数</div>
+          </div>
+          <div class="summary-item">
+            <div class="val">245</div>
+            <div class="lbl">合計レップ数</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart -->
+      <div class="card">
+        <div class="card-title">ベンチプレス 最大重量（過去8週）</div>
+        <div class="chart-wrap">
+          <canvas id="bench-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Monthly calendar -->
+      <div class="card">
+        <div class="card-title">今月のカレンダー</div>
+        <div class="month-cal" id="month-cal"></div>
+      </div>
+
+      <!-- PR list -->
+      <div class="card">
+        <div class="card-title">PR 記録一覧</div>
+        <div id="pr-list"></div>
+      </div>
+
+      <!-- Encourage message -->
+      <div class="encourage-card">
+        <div class="head">📈 FitLoopより</div>
+        この調子で行こう！先月より週平均 <strong>0.5回</strong> 増えてるよ。ゆっくりでも確実に強くなってる。
+      </div>
+    </div>
+    <nav class="bottom-nav">
+      <div class="nav-item" onclick="goTo('s-home')"><i class="fa fa-house"></i><span>ホーム</span></div>
+      <div class="nav-item" onclick="goTo('s-menu')"><i class="fa fa-dumbbell"></i><span>メニュー</span></div>
+      <div class="nav-item" onclick="goTo('s-record')"><i class="fa fa-pen-to-square"></i><span>記録</span></div>
+      <div class="nav-item active" onclick="goTo('s-progress')"><i class="fa fa-chart-line"></i><span>進捗</span></div>
+    </nav>
+  </div>
+
+  <!-- ============ PR OVERLAY ============ -->
+  <div class="pr-overlay" id="pr-overlay">
+    <div class="confetti-wrap" id="confetti-wrap"></div>
+    <div class="pr-card">
+      <div class="pr-emoji">🏆</div>
+      <div class="pr-title">新記録達成！</div>
+      <div class="pr-sub" id="pr-sub-text">ベンチプレス +5kg！</div>
+      <button class="pr-close" onclick="closePR()">やったー！次のセットへ</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ---- Navigation ----
+function goTo(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 's-progress') initProgress();
+  if (id === 's-record') initRecord();
+}
+
+// ---- Training split & recovery logic (demo data) ----
+// 週間分割: 月=胸・肩(Push), 火=休, 水=背中・腕(Pull), 木=休, 金=脚(Legs), 土日=自由
+const weekSplit = [
+  { day: '月', label: 'Push\n胸・肩', trained: true  },
+  { day: '火', label: '休養',          trained: false },
+  { day: '水', label: 'Pull\n背中・腕', trained: true  },
+  { day: '木', label: '休養',          trained: false },
+  { day: '金', label: 'Legs\n脚',      trained: false },
+  { day: '土', label: '自由',          trained: false },
+  { day: '日', label: '自由',          trained: false },
+];
+
+// 各種目: prevAllCompleted=true なら漸進性過負荷で重量増サジェスト
+const exercises = [
+  { icon: '🏋️', name: 'ベンチプレス',         sets: 3, reps: 10, weight: 60,  unit: 'kg', prevWeight: 57.5, prevAllCompleted: true,  targetMuscle: '大胸筋（中部）' },
+  { icon: '💪', name: 'インクラインDBプレス',   sets: 3, reps: 12, weight: 20,  unit: 'kg', prevWeight: 20,   prevAllCompleted: false, targetMuscle: '大胸筋（上部）' },
+  { icon: '🔱', name: 'ショルダープレス',       sets: 3, reps: 10, weight: 30,  unit: 'kg', prevWeight: 27.5, prevAllCompleted: true,  targetMuscle: '三角筋（前部）' },
+  { icon: '🤸', name: 'ラテラルレイズ',        sets: 3, reps: 15, weight: 8,   unit: 'kg', prevWeight: 8,    prevAllCompleted: false, targetMuscle: '三角筋（側部）' },
+  { icon: '🔗', name: 'ケーブルクロスオーバー', sets: 3, reps: 12, weight: 25,  unit: 'kg', prevWeight: 22.5, prevAllCompleted: true,  targetMuscle: '大胸筋（下部）' },
+];
+
+// ---- Build menu list ----
+(function buildMenu() {
+  const el = document.getElementById('exercise-list');
+  exercises.forEach((ex, i) => {
+    const isUp = ex.prevAllCompleted;
+    const suggestWeight = isUp ? ex.weight : ex.prevWeight;
+    const badge = isUp
+      ? `<span style="font-size:11px;background:#fff3e0;color:#e65100;border-radius:6px;padding:2px 7px;font-weight:700;">📈 +${(ex.weight - ex.prevWeight).toFixed(1)}kg 増量おすすめ</span>`
+      : `<span style="font-size:11px;background:#e8f5e9;color:#2e7d32;border-radius:6px;padding:2px 7px;font-weight:700;">✓ 前回と同重量</span>`;
+    const div = document.createElement('div');
+    div.className = 'exercise-item';
+    div.innerHTML = `
+      <div class="exercise-icon">${ex.icon}</div>
+      <div class="exercise-info">
+        <div class="name">${ex.name}</div>
+        <div class="sets" style="color:#888;font-size:11px;">${ex.targetMuscle}</div>
+        <div class="sets">${ex.sets}セット × ${ex.reps}rep</div>
+        <div class="weight" style="display:flex;align-items:center;gap:8px;">
+          <span>${ex.weight}${ex.unit}</span>${badge}
+        </div>
+      </div>
+      <button class="skip-btn" onclick="skipEx(this, ${i})" id="skip-${i}">スキップ</button>
+    `;
+    el.appendChild(div);
+  });
+})();
+
+function skipEx(btn, i) {
+  btn.classList.toggle('skipped');
+  btn.textContent = btn.classList.contains('skipped') ? '元に戻す' : 'スキップ';
+}
+
+// ---- Render week split ----
+(function renderWeekSplit() {
+  const today = new Date().getDay(); // 0=Sun
+  const dayOrder = [1,2,3,4,5,6,0]; // Mon-Sun
+  const row = document.getElementById('week-split-row');
+  if (!row) return;
+  weekSplit.forEach((d, i) => {
+    const jsDay = dayOrder[i];
+    const isToday = jsDay === today;
+    const lines = d.label.split('\n');
+    const cell = document.createElement('div');
+    cell.style.cssText = `flex:1;text-align:center;border-radius:10px;padding:6px 2px;font-size:10px;
+      background:${isToday ? 'var(--primary)' : d.trained ? '#e8f5e9' : '#f5f5f5'};
+      color:${isToday ? '#fff' : d.trained ? '#2e7d32' : '#aaa'};
+      font-weight:${isToday ? '700' : '500'};border:${isToday ? '2px solid var(--primary)' : '1.5px solid transparent'};`;
+    cell.innerHTML = `<div style="font-weight:700">${d.day}</div><div style="margin-top:2px;line-height:1.3">${lines.join('<br>')}</div>${d.trained ? '<div>✓</div>' : ''}`;
+    row.appendChild(cell);
+  });
+})();
+
+// ---- Record screen state ----
+let currentWeight = 60;
+let currentReps   = 10;
+let currentSet    = 1;
+const totalSets   = 3;
+let timerInterval = null;
+let timerSec      = 90;
+let isPR          = false;
+
+function initRecord() {
+  currentSet    = 1;
+  currentWeight = 60;
+  currentReps   = 10;
+  updateRecordUI();
+  hideFeedback();
+  hideTimer();
+}
+
+function updateRecordUI() {
+  document.getElementById('weight-val').textContent = currentWeight % 1 === 0 ? currentWeight : currentWeight.toFixed(1);
+  document.getElementById('reps-val').textContent   = currentReps;
+  document.getElementById('rec-set-label').textContent = `セット ${currentSet} / ${totalSets}`;
+
+  const dots = document.querySelectorAll('.set-dot');
+  dots.forEach((d, i) => {
+    d.classList.toggle('done', i < currentSet - 1);
+  });
+
+  document.getElementById('rec-prev').textContent = '60kg × 10rep';
+}
+
+function changeVal(type, delta) {
+  if (type === 'weight') {
+    currentWeight = Math.max(0, +(currentWeight + delta).toFixed(1));
+    document.getElementById('weight-val').textContent = currentWeight % 1 === 0 ? currentWeight : currentWeight.toFixed(1);
+  } else {
+    currentReps = Math.max(1, currentReps + delta);
+    document.getElementById('reps-val').textContent = currentReps;
+  }
+}
+
+function completeSet() {
+  hideFeedback();
+  isPR = currentWeight > 60 || (currentWeight === 60 && currentReps > 10);
+
+  const toast = document.getElementById('feedback-toast');
+  if (isPR) {
+    const diff = currentWeight > 60 ? `+${(currentWeight - 60).toFixed(1)}kg` : `+${currentReps - 10}rep`;
+    toast.textContent = `🎉 新記録！${diff} — 最高！`;
+    toast.className = 'feedback-toast pr';
+    toast.style.display = 'block';
+    showPR(diff);
+  } else {
+    toast.textContent = currentSet < totalSets
+      ? `前回と同じペース！次のセットへ 💪`
+      : `全セット完了！お疲れ様でした 🙌`;
+    toast.className = 'feedback-toast normal';
+    toast.style.display = 'block';
+  }
+
+  if (currentSet < totalSets) {
+    currentSet++;
+    updateRecordUI();
+    startTimer();
+  } else {
+    document.getElementById('complete-btn').textContent = '✅ トレーニング完了！';
+    document.getElementById('complete-btn').style.background = 'linear-gradient(135deg, #667EEA, #764BA2)';
+    document.getElementById('complete-btn').style.boxShadow = '0 6px 20px rgba(102,126,234,0.4)';
+    document.getElementById('complete-btn').onclick = () => goTo('s-progress');
+  }
+}
+
+function hideFeedback() {
+  document.getElementById('feedback-toast').style.display = 'none';
+}
+
+// ---- Timer ----
+function startTimer() {
+  timerSec = 90;
+  const area = document.getElementById('timer-area');
+  area.classList.add('visible');
+  updateTimerUI();
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    timerSec--;
+    if (timerSec <= 0) {
+      clearInterval(timerInterval);
+      area.classList.remove('visible');
+      return;
+    }
+    updateTimerUI();
+  }, 1000);
+}
+
+function updateTimerUI() {
+  const m = Math.floor(timerSec / 60);
+  const s = timerSec % 60;
+  document.getElementById('timer-num').textContent = `${m}:${s.toString().padStart(2,'0')}`;
+  const circumference = 2 * Math.PI * 45;
+  const offset = circumference * (1 - timerSec / 90);
+  document.getElementById('timer-circle').style.strokeDasharray = circumference;
+  document.getElementById('timer-circle').style.strokeDashoffset = offset;
+}
+
+function hideTimer() {
+  clearInterval(timerInterval);
+  document.getElementById('timer-area').classList.remove('visible');
+}
+
+function skipTimer() {
+  clearInterval(timerInterval);
+  document.getElementById('timer-area').classList.remove('visible');
+}
+
+// ---- PR overlay ----
+function showPR(diff) {
+  document.getElementById('pr-sub-text').textContent = `ベンチプレス ${diff} — 超えてきた！`;
+  document.getElementById('pr-overlay').classList.add('show');
+  spawnConfetti();
+}
+
+function closePR() {
+  document.getElementById('pr-overlay').classList.remove('show');
+  document.getElementById('confetti-wrap').innerHTML = '';
+}
+
+function spawnConfetti() {
+  const wrap = document.getElementById('confetti-wrap');
+  wrap.innerHTML = '';
+  const colors = ['#FF6B35','#FFD700','#34C759','#667EEA','#FF3D00','#00C7BE'];
+  for (let i = 0; i < 60; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.background = colors[Math.floor(Math.random() * colors.length)];
+    p.style.width = (6 + Math.random() * 8) + 'px';
+    p.style.height = (6 + Math.random() * 8) + 'px';
+    p.style.animationDelay = (Math.random() * 1.5) + 's';
+    p.style.animationDuration = (1.5 + Math.random() * 1.5) + 's';
+    wrap.appendChild(p);
+  }
+}
+
+// ---- Progress screen ----
+let chartInst = null;
+
+function initProgress() {
+  buildMonthCal();
+  buildPRList();
+  buildChart();
+}
+
+function buildChart() {
+  const ctx = document.getElementById('bench-chart');
+  if (chartInst) { chartInst.destroy(); }
+  const labels = ['3/5週', '3/12週', '3/19週', '3/26週', '4/2週', '4/9週', '4/16週', '4/22週'];
+  const data   = [52.5, 55, 55, 57.5, 57.5, 60, 62.5, 65];
+  chartInst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: '最大重量 (kg)',
+        data,
+        borderColor: '#FF6B35',
+        backgroundColor: 'rgba(255,107,53,0.1)',
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#FF6B35',
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        borderWidth: 2.5,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: {
+          min: 45, max: 70,
+          ticks: { font: { size: 11 }, color: '#888', stepSize: 5 },
+          grid: { color: '#F0F0F0' }
+        },
+        x: {
+          ticks: { font: { size: 10 }, color: '#888' },
+          grid: { display: false }
+        }
+      }
+    }
+  });
+}
+
+function buildMonthCal() {
+  const el = document.getElementById('month-cal');
+  el.innerHTML = '';
+  const headers = ['日','月','火','水','木','金','土'];
+  headers.forEach(h => {
+    const d = document.createElement('div');
+    d.className = 'cal-header';
+    d.textContent = h;
+    el.appendChild(d);
+  });
+
+  // April 2026: starts on Wednesday (index 3)
+  const trainedDays = new Set([1,3,6,7,8,10,13,15,17,20,21]);
+  const startDay = 3; // Wed
+  for (let e = 0; e < startDay; e++) {
+    const blank = document.createElement('div');
+    blank.className = 'cal-day empty';
+    blank.textContent = '';
+    el.appendChild(blank);
+  }
+  for (let d = 1; d <= 30; d++) {
+    const div = document.createElement('div');
+    div.className = 'cal-day';
+    if (d === 22) div.classList.add('today-cal');
+    if (trainedDays.has(d) && d !== 22) div.classList.add('has-dot');
+    div.textContent = d;
+    el.appendChild(div);
+  }
+}
+
+function buildPRList() {
+  const prData = [
+    { name: 'ベンチプレス',    best: '65.0 kg', date: '4/21', icon: '🏋️' },
+    { name: 'スクワット',      best: '90.0 kg', date: '4/15', icon: '🦵' },
+    { name: 'デッドリフト',    best: '100.0 kg', date: '4/8', icon: '⚡' },
+    { name: 'ショルダープレス', best: '37.5 kg', date: '4/18', icon: '🔱' },
+    { name: 'ラテラルレイズ',  best: '10.0 kg', date: '4/21', icon: '🤸' },
+  ];
+  const el = document.getElementById('pr-list');
+  el.innerHTML = '';
+  prData.forEach((p, i) => {
+    const div = document.createElement('div');
+    div.className = 'pr-list-item';
+    div.innerHTML = `
+      <div class="pr-rank">${['🥇','🥈','🥉','4','5'][i]}</div>
+      <div class="exercise-icon" style="width:36px;height:36px;font-size:16px;">${p.icon}</div>
+      <div class="pr-ex-info">
+        <div class="name">${p.name}</div>
+        <div class="date">${p.date} 達成</div>
+      </div>
+      <div class="pr-weight">${p.best}</div>
+    `;
+    el.appendChild(div);
+  });
+}
+
+// ---- Init ----
+initRecord();
+</script>
+</body>
+</html>
